@@ -814,7 +814,7 @@ const VISTAS_ORG = {
                   ${p.es_organizador ? `<span class="insignia oro" title="Puede administrar el convivio con su código">${ic('llave', 's')}Organizador</span>` : ''}
                   ${c.act.asistencia ? etiquetaAsistencia(p) : ''}
                   ${c.act.cuota ? `<button class="insignia ${p.cuota_pagada ? 'si' : 'oro'}" data-acc="cuota" title="${p.cuota_pagada ? 'Marcar como pendiente de pago' : 'Registrar el pago de ' + quetzales(c.cuota)}">${ic('billete', 's')}${p.cuota_pagada ? 'Pagado' : 'Pendiente ' + quetzales(c.cuota)}</button>` : ''}
-                  ${c.act.intercambio ? `<button class="insignia ${p.en_intercambio ? 'si' : ''}" data-acc="en-intercambio" title="${p.en_intercambio ? 'Sacar del intercambio' : 'Meter al intercambio'}">${ic('regalo', 's')}${p.en_intercambio ? 'En intercambio' : 'Sin intercambio'}</button>` : ''}
+                  ${c.act.intercambio ? `<button class="insignia ${p.en_intercambio ? 'si' : ''}" data-acc="en-intercambio" ${c.sorteado && !E.datos.principal ? 'disabled title="El sorteo ya se realizó. Solo el organizador principal puede cambiar a los participantes."' : `title="${p.en_intercambio ? 'Sacar del intercambio' : 'Meter al intercambio'}"`}>${ic('regalo', 's')}${p.en_intercambio ? 'En intercambio' : 'Sin intercambio'}</button>` : ''}
                 </div>
               </div>
               <div class="botones">
@@ -869,7 +869,9 @@ const VISTAS_ORG = {
           ${!c.sorteado ? programaSorteoOrg(c, en.length) : ''}
           <div class="acciones">
             ${c.sorteado
-              ? `<button class="btn sec" data-acc="sortear" data-otra="1" title="Realizar un nuevo sorteo; el anterior se anula">${ic('sortear', 's')}Volver a sortear</button><button class="btn peligro" data-acc="deshacer-sorteo" title="Anular el sorteo para modificar a los participantes">Anular sorteo</button>`
+              ? (E.datos.principal
+                ? `<button class="btn sec" data-acc="sortear" data-otra="1" title="Realizar un nuevo sorteo; el anterior se anula">${ic('sortear', 's')}Volver a sortear</button><button class="btn peligro" data-acc="deshacer-sorteo" title="Anular el sorteo para modificar a los participantes">Anular sorteo</button>`
+                : `<button class="btn sec" disabled title="El sorteo ya se realizó. Solo el organizador principal puede repetirlo.">${ic('sortear', 's')}Volver a sortear</button><button class="btn peligro" disabled title="El sorteo ya se realizó. Solo el organizador principal puede anularlo.">Anular sorteo</button>`)
               : `<button class="btn acen" data-acc="sortear" ${faltan ? `disabled title="Se requieren al menos 3 participantes; faltan ${faltan}"` : 'title="Asignar a cada participante a quién regala"'}>${ic('sortear')}Realizar el sorteo</button>`}
           </div>
         </section>
@@ -1125,7 +1127,7 @@ function editarInvitado(p) {
     ${E.datos.principal || !p.es_organizador ? `<div class="menu" style="margin-top:20px;padding-top:16px;border-top:1px solid var(--linea)">
       ${E.datos.principal ? `<button class="btn sec" id="pOrg" title="${p.es_organizador ? `Quitar a ${esc(p.nombre)} la administración del convivio` : `Permitir que ${esc(p.nombre)} administre el convivio con su propio código`}">${ic('llave', 's')}${p.es_organizador ? 'Quitar como organizador' : 'Nombrar organizador'}</button>` : ''}
       <button class="btn sec" id="pCodigo" title="Si su código fue visto por otra persona, genere uno nuevo; el anterior queda anulado">${ic('recargar', 's')}Generar un código nuevo</button>
-      <button class="btn peligro" id="pQuitar" title="Retirar a ${esc(p.nombre)} del convivio">${ic('basura', 's')}Retirar del convivio</button>
+      <button class="btn peligro" id="pQuitar" ${E.datos.convivio.sorteado && p.en_intercambio && !E.datos.principal ? 'disabled title="El sorteo ya se realizó. Solo el organizador principal puede retirar a un participante del intercambio."' : `title="Retirar a ${esc(p.nombre)} del convivio"`}>${ic('basura', 's')}Retirar del convivio</button>
     </div>` : `<p class="ayuda" style="margin-top:20px;padding-top:16px;border-top:1px solid var(--linea)">${esc(p.nombre)} es organizador. Solo el organizador principal puede cambiar su código o retirarlo.</p>`}
     <div class="pie"><button class="btn fantasma" data-cerrar title="Cerrar">Cerrar</button></div>`,
     d => {
@@ -1319,11 +1321,12 @@ const FORMS = {
     const nombres = ta.value.split(/[\n,;]+/).map(s => s.trim()).filter(Boolean);
     if (!nombres.length) { ta.focus(); return; }
     const c = E.datos.convivio;
-    if (c.sorteado && c.act.intercambio && !await confirmar({titulo: 'El sorteo ya se realizó', texto: 'Los nuevos invitados se incorporan al intercambio, por lo que el sorteo se anulará y deberá repetirse. Los códigos existentes no cambian.', si: 'Agregar y anular sorteo', tipo: 'acen'})) return;
+    if (c.sorteado && c.act.intercambio && E.datos.principal && !await confirmar({titulo: 'El sorteo ya se realizó', texto: 'Los nuevos invitados se incorporan al intercambio, por lo que el sorteo se anulará y deberá repetirse. Los códigos existentes no cambian.', si: 'Agregar y anular sorteo', tipo: 'acen'})) return;
     await conCarga(btn, async () => {
       const r = await rpc('admin_agregar', {p_codigo: E.codigo, p_nombres: nombres});
       let m = r.agregados === 1 ? 'Se agregó 1 invitado' : `Se agregaron ${r.agregados} invitados`;
       if (r.repetidos?.length) m += ` · ya registrado${r.repetidos.length > 1 ? 's' : ''}: ${r.repetidos.join(', ')}`;
+      if (r.agregados && c.sorteado && c.act.intercambio && !E.datos.principal) m += ' sin intercambio; el sorteo se mantiene';
       await refrescar(true);
       aviso(m, r.agregados === 0);
       $('#nNombres')?.focus();

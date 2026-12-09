@@ -255,6 +255,8 @@ input::placeholder,textarea::placeholder{color:color-mix(in oklab,var(--tenue) 6
 .insignia.oro{background:var(--suave-o);color:color-mix(in oklab,var(--oro) 60%,var(--tinta));border-color:transparent}
 button.insignia{cursor:pointer;min-height:30px;font-family:inherit;transition:border-color .16s var(--ease-out),transform .12s var(--ease-out)}
 button.insignia:active{transform:scale(.97)}
+button.insignia[disabled]{cursor:not-allowed;opacity:.6}
+button.insignia[disabled]:active{transform:none}
 .vacio{padding:30px 18px;text-align:center;color:var(--tenue);border:1px dashed var(--linea);border-radius:14px;font-size:.93rem}
 .respuesta{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .respuesta button{appearance:none;cursor:pointer;min-height:56px;border-radius:14px;border:1px solid var(--linea);background:var(--papel-2);color:var(--tinta);font:700 .95rem var(--t-texto);display:flex;align-items:center;justify-content:center;gap:8px;transition:background-color .18s var(--ease-out),border-color .18s var(--ease-out),color .18s var(--ease-out),transform .12s var(--ease-out)}
