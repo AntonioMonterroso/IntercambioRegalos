@@ -610,3 +610,4 @@ footer .adorno{max-width:280px;margin:0 auto 14px}
 .conectados-lista li.si{color:var(--primario);background:var(--suave-p);border:1px solid transparent}
 .punto-vivo{width:8px;height:8px;border-radius:50%;background:var(--linea)}
 .conectados-lista li.si .punto-vivo{background:#2E9E62;box-shadow:0 0 0 3px color-mix(in oklab,#2E9E62 25%,transparent)}
+.sopa-nota{grid-column:1/-1;margin:0;font-size:.8rem}

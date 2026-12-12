@@ -368,9 +368,10 @@ function panelJuegosOrg(p) {
 }
 
 const TEMAS_SOPA = {
-  clasicos: {n: 'Clásicos de la Navidad', l: [['Árbol'], ['Estrella'], ['Regalo'], ['Campana'], ['Luces'], ['Esfera'], ['Trineo'], ['Duende'], ['Nochebuena'], ['Reno'], ['Guirnalda'], ['Corona'], ['Vela'], ['Nieve'], ['Muérdago'], ['Calcetín'], ['Chimenea'], ['Listón'], ['Moño'], ['Ángel'], ['Bastón'], ['Escarcha'], ['Santa Claus'], ['Adornos'], ['Copo'], ['Muñeco de nieve']]},
-  nacimiento: {n: 'El nacimiento y tradiciones', l: [['Belén'], ['Pastor'], ['Buey'], ['Mula'], ['Posada'], ['Villancico'], ['Aguinaldo'], ['Pesebre'], ['Nacimiento'], ['Reyes Magos'], ['José'], ['María'], ['Niño Dios'], ['Portal'], ['Oveja'], ['Camello'], ['Incienso'], ['Mirra'], ['Peregrinos'], ['Manzanilla'], ['Adviento'], ['Piñata'], ['Cohetillo'], ['Quema del diablo'], ['Misa de gallo']]},
-  comida: {n: 'Comida y antojos de temporada', l: [['Tamales'], ['Ponche'], ['Galletas'], ['Chocolate'], ['Buñuelos'], ['Pavo'], ['Pan dulce'], ['Pierna'], ['Manzana'], ['Uvas'], ['Rompope'], ['Chuchitos'], ['Pasas'], ['Canela'], ['Turrón'], ['Ciruelas'], ['Nueces'], ['Jengibre'], ['Panetón'], ['Pastel'], ['Atol'], ['Piña'], ['Ensalada rusa'], ['Pollo relleno']]},
+  clasicos: {n: 'Clásicos de la Navidad', l: [['Árbol'], ['Estrella'], ['Regalo'], ['Campana'], ['Luces'], ['Esfera'], ['Trineo'], ['Duende'], ['Nochebuena'], ['Reno'], ['Guirnalda'], ['Corona'], ['Vela'], ['Nieve'], ['Muérdago'], ['Calcetín'], ['Chimenea'], ['Listón'], ['Moño'], ['Ángel'], ['Bastón'], ['Escarcha'], ['Santa Claus'], ['Adornos'], ['Copo'], ['Muñeco de nieve'], ['Pino'], ['Abeto'], ['Juguetes'], ['Tarjeta'], ['Envoltura'], ['Papel de regalo'], ['Polo Norte'], ['Carta a Santa'], ['Bota'], ['Gorro'], ['Bufanda'], ['Guantes'], ['Abrigo'], ['Frío'], ['Invierno'], ['Diciembre'], ['Navidad'], ['Alegría'], ['Familia'], ['Paz'], ['Esperanza'], ['Cascabeles'], ['Pascua'], ['Foquitos'], ['Serie de luces'], ['Estrella fugaz'], ['Cristal'], ['Plateado'], ['Dorado'], ['Brillantina'], ['Lazo'], ['Cinta'], ['Caja'], ['Sorpresa'], ['Bambalina'], ['Lentejuelas'], ['Pueblo nevado'], ['Trenecito'], ['Osito'], ['Muñeca'], ['Pelota'], ['Bicicleta'], ['Patines'], ['Taller de juguetes']]},
+  nacimiento: {n: 'El nacimiento y tradiciones', l: [['Belén'], ['Pastor'], ['Buey'], ['Mula'], ['Posada'], ['Villancico'], ['Aguinaldo'], ['Pesebre'], ['Nacimiento'], ['Reyes Magos'], ['José'], ['María'], ['Niño Dios'], ['Portal'], ['Oveja'], ['Camello'], ['Incienso'], ['Mirra'], ['Peregrinos'], ['Manzanilla'], ['Adviento'], ['Piñata'], ['Cohetillo'], ['Quema del diablo'], ['Misa de gallo'], ['Musgo'], ['Pashte'], ['Aserrín'], ['Gallo'], ['Gallina'], ['Burro'], ['Ángeles'], ['Gabriel'], ['Anunciación'], ['Estrella de Belén'], ['Melchor'], ['Gaspar'], ['Baltasar'], ['Oro'], ['Cuna'], ['Pañales'], ['Paja'], ['Establo'], ['Gruta'], ['Nazaret'], ['Jerusalén'], ['Herodes'], ['Rebaño'], ['Cordero'], ['Farol'], ['Faroles'], ['Novena'], ['Rosario'], ['Procesión'], ['Inmaculada'], ['Concepción'], ['Guadalupe'], ['Juan Diego'], ['Tecomate'], ['Chinchín'], ['Tortuga'], ['Chirimía'], ['Ocote'], ['Bombas'], ['Rezado'], ['Arrullo'], ['Pastorela'], ['Corderito'], ['Peregrinación'], ['Romería']]},
+  comida: {n: 'Comida y antojos de temporada', l: [['Tamales'], ['Ponche'], ['Galletas'], ['Chocolate'], ['Buñuelos'], ['Pavo'], ['Pan dulce'], ['Pierna'], ['Manzana'], ['Uvas'], ['Rompope'], ['Chuchitos'], ['Pasas'], ['Canela'], ['Turrón'], ['Ciruelas'], ['Nueces'], ['Jengibre'], ['Panetón'], ['Pastel'], ['Atol'], ['Piña'], ['Ensalada rusa'], ['Pollo relleno'], ['Tamal colorado'], ['Tamal negro'], ['Paches'], ['Pan con pavo'], ['Atol de elote'], ['Ponche de frutas'], ['Manías'], ['Cacahuates'], ['Café'], ['Champurradas'], ['Shecas'], ['Molletes'], ['Torrejas'], ['Rellenitos'], ['Mazapán'], ['Dulces típicos'], ['Canillitas de leche'], ['Cocadas'], ['Higos'], ['Membrillo'], ['Papaya'], ['Coco'], ['Nance'], ['Jocotes'], ['Mandarinas'], ['Naranjas'], ['Almendras'], ['Avellanas'], ['Bacalao'], ['Lomo'], ['Jamón'], ['Puré de papa'], ['Gelatina'], ['Flan'], ['Pie de manzana'], ['Pastel de frutas'], ['Sidra'], ['Horchata'], ['Chipilín'], ['Hoja de maxán'], ['Recado'], ['Chompipe'], ['Pan francés'], ['Tostadas'], ['Chiles rellenos'], ['Fiambre']]},
+  fiesta: {n: 'Fin de año y convivio', l: [['Brindis'], ['Cohetes'], ['Medianoche'], ['Abrazo'], ['Intercambio'], ['Amigo secreto'], ['Convivio'], ['Karaoke'], ['Baile'], ['Confeti'], ['Serpentina'], ['Globos'], ['Fotos'], ['Cena'], ['Mantel'], ['Doce campanadas'], ['Año nuevo'], ['Deseos'], ['Propósitos'], ['Calendario'], ['Reloj'], ['Cuenta regresiva'], ['Fuegos artificiales'], ['Gorrito'], ['Antifaz'], ['Bengalas'], ['Estrellitas'], ['Música'], ['Invitados'], ['Anfitrión'], ['Copas'], ['Rifa'], ['Premios'], ['Juegos'], ['Lotería'], ['Crucigrama'], ['Dinámica'], ['Risas'], ['Chistes'], ['Aplausos'], ['Saludos'], ['Mensajes'], ['Videollamada'], ['Compañeros'], ['Amistad'], ['Celebración'], ['Fiesta'], ['Bocinas'], ['Playlist'], ['Pista de baile'], ['Postre'], ['Servilletas'], ['Platos'], ['Vasos'], ['Hielo'], ['Mesa'], ['Sillas'], ['Luces de colores'], ['Decoración'], ['Recuerdos']]},
   villancicos: {n: 'Villancicos y música navideña', adivina: true, l: [
     ['Noche de paz', 'El villancico más cantado del mundo; nació en Austria en 1818'],
     ['Feliz Navidad', 'Éxito de José Feliciano que mezcla español e inglés'],
@@ -387,13 +388,41 @@ const TEMAS_SOPA = {
     ['La marimorena', 'Villancico español con el nombre de una mujer que armaba fiesta'],
     ['Ya viene la vieja', 'Villancico de una anciana que trae el aguinaldo'],
     ['Los campanilleros', 'Villancico andaluz de los que salen al amanecer con campanillas'],
+    ['Campana sobre campana', 'Villancico andaluz de campanas que suenan una encima de otra'],
+    ['Los pastores a Belén', 'Villancico de pastores que corren con su rebaño a ver al Niño'],
+    ['Hacia Belén va una burra', 'Una burra cargada camina rumbo al portal'],
+    ['Pastores venid', 'Llamado a los pastores para que se acerquen al portal'],
+    ['Riu riu chiu', 'Villancico español del siglo XVI que imita el canto de un pájaro'],
+    ['Oh noche santa', 'Villancico francés de 1847, famoso por su nota alta al final'],
+    ['Gloria', 'Lo que cantan los ángeles: in excelsis Deo'],
+    ['Jingle Bells', 'Clásico en inglés de un trineo con cascabeles'],
+    ['Jingle Bell Rock', 'Versión rockera de los cascabeles, de 1957'],
+    ['Silent Night', 'Título en inglés del villancico nacido en Austria'],
+    ['White Christmas', 'Título original en inglés de Blanca Navidad, de Bing Crosby'],
+    ['Last Christmas', 'Éxito de Wham! de 1984 sobre un corazón roto en diciembre'],
     ['Pandereta', 'Instrumento redondo con sonajas que se golpea con la mano'],
     ['Zambomba', 'Instrumento de barro que suena al frotar una caña'],
     ['Marimba', 'Instrumento nacional de Guatemala, de teclas de madera'],
     ['Coro', 'Grupo de personas que canta junto'],
     ['Villancico', 'Canción tradicional de la temporada'],
     ['Tambor', 'Instrumento de percusión que se toca con baquetas'],
-    ['Guitarra', 'Instrumento de seis cuerdas que acompaña las posadas']
+    ['Guitarra', 'Instrumento de seis cuerdas que acompaña las posadas'],
+    ['Chirimía', 'Flauta de madera que suena en procesiones y posadas'],
+    ['Sonajas', 'Instrumento que suena al agitarlo, con piezas sueltas por dentro'],
+    ['Maracas', 'Par de instrumentos con semillas que se sacuden'],
+    ['Triángulo', 'Varilla de metal doblada que se golpea con otra varilla'],
+    ['Flauta', 'Instrumento de viento con agujeros que se tapan con los dedos'],
+    ['Violín', 'Instrumento de cuerdas que se toca con arco'],
+    ['Castañuelas', 'Par de piezas de madera que se chocan con los dedos'],
+    ['Acordeón', 'Instrumento con fuelle que se abre y se cierra'],
+    ['Trompeta', 'Instrumento de metal que anuncia con fuerza'],
+    ['Arpa', 'Instrumento de muchas cuerdas que tocan los ángeles en las pinturas'],
+    ['Campanillas', 'Campanas pequeñas que se agitan con la mano'],
+    ['Pastorela', 'Obra de teatro navideña en la que cantan los pastores'],
+    ['Parranda', 'Grupo que va de casa en casa cantando en Navidad'],
+    ['Serenata', 'Música que se le lleva a alguien a su casa'],
+    ['Aguinaldo', 'En Venezuela y Puerto Rico, así se le llama al villancico'],
+    ['Tecomate', 'Calabaza seca que suena en las posadas de Guatemala']
   ]}
 };
 const TAMANOS_SOPA = {12: ['Mediana', 10], 15: ['Grande', 14], 18: ['Gigante', 18]};
@@ -409,7 +438,7 @@ function temaSopa(k) {
 }
 const nombreTema = k => TEMAS_SOPA[k]?.n || 'Todos los temas';
 
-function armarSopaViva(tema, N) {
+function armarSopaViva(tema, N, usadas = new Set()) {
   const r = Math.random, meta = TAMANOS_SOPA[N][1];
   const dirs = [[0, 1], [1, 0], [1, 1], [-1, 1], [0, -1], [-1, 0], [-1, -1], [1, -1]];
   const g = Array.from({length: N}, () => Array(N).fill(''));
@@ -418,7 +447,7 @@ function armarSopaViva(tema, N) {
     if (o.w.length < 3 || o.w.length > N || vistos.has(o.w)) return false;
     vistos.add(o.w);
     return true;
-  });
+  }).sort((a, b) => usadas.has(a.w) - usadas.has(b.w));
   const elegidas = [];
   for (const o of lista) {
     if (elegidas.length >= meta + 4) break;
@@ -530,6 +559,7 @@ function cfgSopaHTML() {
     ${sel('n', 'Tamaño', Object.entries(TAMANOS_SOPA).map(([k, [t, c]]) => op('n', k, `${t} ${k}×${k} · ${c} palabras`)).join(''))}
     ${cfgSopa.modo === 'juntos' ? '' : sel('ganadores', 'Termina cuando', op('ganadores', 1, 'Termine el primero') + op('ganadores', 2, 'Terminen los primeros 2') + op('ganadores', 3, 'Terminen los primeros 3'))}
     ${sel('cuenta', 'Cuenta regresiva', [3, 5, 10].map(n => op('cuenta', n, `${n} segundos`)).join(''))}
+    <p class="ayuda sopa-nota">Cada sopa sale distinta: usa primero las palabras que aún no han salido en este convivio.</p>
   </div>`;
 }
 
@@ -705,7 +735,14 @@ Object.assign(ACC, {
     const j = b.dataset.j, p = E.datos.partida;
     if (p && p.estado === 'abierta' && !await confirmar({titulo: `¿Iniciar ${JUEGOS[j].n}?`, texto: `Se terminará «${JUEGOS[p.juego].n}», que está en curso.`, si: 'Iniciar', tipo: 'acen'})) return;
     await conCarga(b, async () => {
-      if (j === 'sopa') await rpc('admin_juego_iniciar', {p_codigo: E.codigo, p_juego: j, p_modo: 'linea', p_config: {modo: cfgSopa.modo, tema: cfgSopa.tema, ganadores: +cfgSopa.ganadores, cuenta: +cfgSopa.cuenta}, p_sopa: armarSopaViva(cfgSopa.tema, +cfgSopa.n)});
+      if (j === 'sopa') {
+        const clave = 'cv_sopa_usadas_' + E.datos.convivio.id;
+        const usadas = LS.leer(clave, []);
+        const sopa = armarSopaViva(cfgSopa.tema, +cfgSopa.n, new Set(usadas));
+        await rpc('admin_juego_iniciar', {p_codigo: E.codigo, p_juego: j, p_modo: 'linea', p_config: {modo: cfgSopa.modo, tema: cfgSopa.tema, ganadores: +cfgSopa.ganadores, cuenta: +cfgSopa.cuenta}, p_sopa: sopa});
+        const nuevas = sopa.palabras.map(w => w.w);
+        LS.poner(clave, [...usadas.filter(w => !nuevas.includes(w)), ...nuevas].slice(-250));
+      }
       else await rpc('admin_juego_iniciar', {p_codigo: E.codigo, p_juego: j, p_modo: j === 'loteria' ? modoLoteria : 'linea'});
       await refrescarJuego(true);
       aviso(`${JUEGOS[j].n}: juego iniciado`);
