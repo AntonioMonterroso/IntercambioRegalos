@@ -206,7 +206,7 @@ function prog(p) {
 }
 const guardarJuego = () => LS.poner('cv_juego', progJuego);
 
-let conectados = null;
+let conectados = null, sopaUsadas = [];
 let cartaVista = null, sopaIni = null, cruciDir = 0, modoLoteria = 'linea', juegoPidiendo = false, juegoPendiente = false, enviandoJuego = false;
 
 const duracion = s => s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')} s`;
@@ -231,6 +231,7 @@ async function refrescarJuego(forzar = false) {
     let p = r;
     if (p && p.ahora) { relojDif = Date.parse(p.ahora) - Date.now(); delete p.ahora; }
     const cAntes = JSON.stringify(conectados);
+    if (p && 'sopa_usadas' in p) { sopaUsadas = p.sopa_usadas || []; delete p.sopa_usadas; }
     if (p && 'conectados' in p) { conectados = p.conectados || []; delete p.conectados; }
     else if (E.vista === 'organizador') conectados = false;
     if (p && p.nada) p = null;
@@ -447,7 +448,9 @@ function armarSopaViva(tema, N, usadas = new Set()) {
     if (o.w.length < 3 || o.w.length > N || vistos.has(o.w)) return false;
     vistos.add(o.w);
     return true;
-  }).sort((a, b) => usadas.has(a.w) - usadas.has(b.w));
+  });
+  const rango = new Map([...usadas].map((w, i) => [w, i]));
+  lista.sort((a, b) => (rango.get(a.w) ?? -1) - (rango.get(b.w) ?? -1));
   const elegidas = [];
   for (const o of lista) {
     if (elegidas.length >= meta + 4) break;
@@ -559,7 +562,7 @@ function cfgSopaHTML() {
     ${sel('n', 'Tamaño', Object.entries(TAMANOS_SOPA).map(([k, [t, c]]) => op('n', k, `${t} ${k}×${k} · ${c} palabras`)).join(''))}
     ${cfgSopa.modo === 'juntos' ? '' : sel('ganadores', 'Termina cuando', op('ganadores', 1, 'Termine el primero') + op('ganadores', 2, 'Terminen los primeros 2') + op('ganadores', 3, 'Terminen los primeros 3'))}
     ${sel('cuenta', 'Cuenta regresiva', [3, 5, 10].map(n => op('cuenta', n, `${n} segundos`)).join(''))}
-    <p class="ayuda sopa-nota">Cada sopa sale distinta: usa primero las palabras que aún no han salido en este convivio.</p>
+    <p class="ayuda sopa-nota">Cada sopa sale distinta: usa primero las palabras que aún no han salido en este convivio, la inicie quien la inicie.</p>
   </div>`;
 }
 
@@ -738,10 +741,11 @@ Object.assign(ACC, {
       if (j === 'sopa') {
         const clave = 'cv_sopa_usadas_' + E.datos.convivio.id;
         const usadas = LS.leer(clave, []);
-        const sopa = armarSopaViva(cfgSopa.tema, +cfgSopa.n, new Set(usadas));
+        const sopa = armarSopaViva(cfgSopa.tema, +cfgSopa.n, new Set([...sopaUsadas, ...usadas]));
         await rpc('admin_juego_iniciar', {p_codigo: E.codigo, p_juego: j, p_modo: 'linea', p_config: {modo: cfgSopa.modo, tema: cfgSopa.tema, ganadores: +cfgSopa.ganadores, cuenta: +cfgSopa.cuenta}, p_sopa: sopa});
         const nuevas = sopa.palabras.map(w => w.w);
         LS.poner(clave, [...usadas.filter(w => !nuevas.includes(w)), ...nuevas].slice(-250));
+        sopaUsadas = [...sopaUsadas.filter(w => !nuevas.includes(w)), ...nuevas];
       }
       else await rpc('admin_juego_iniciar', {p_codigo: E.codigo, p_juego: j, p_modo: j === 'loteria' ? modoLoteria : 'linea'});
       await refrescarJuego(true);

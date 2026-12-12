@@ -1879,6 +1879,16 @@ begin
   end if;
   r := coalesce(cv_partida(v.id, yo)::jsonb, '{"nada": true}'::jsonb) || jsonb_build_object('ahora', now());
   if org then
+    r := r || jsonb_build_object('sopa_usadas', coalesce((
+      select jsonb_agg(u.w order by u.cuando)
+      from (
+        select pal->>'w' w, max(pa.iniciada_en) cuando
+        from public.partidas pa, jsonb_array_elements(pa.sopa->'palabras') pal
+        where pa.convivio_id = v.id and pa.juego = 'sopa' and pa.sopa is not null
+        group by pal->>'w'
+        order by max(pa.iniciada_en) desc
+        limit 250
+      ) u), '[]'::jsonb));
     r := r || jsonb_build_object('conectados', (
       select json_agg(json_build_object('nombre', nombre, 'en_linea', visto_juego > now() - interval '10 seconds') order by nombre)
       from public.invitados where convivio_id = v.id));
