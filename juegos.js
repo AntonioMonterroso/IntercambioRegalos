@@ -78,7 +78,7 @@ const PALABRAS = [
 
 const JUEGOS = {
   loteria: {n: 'Lotería navideña', i: 'dados', d: 'Usted canta las cartas desde su teléfono y cada invitado juega con su propio tablero.'},
-  sopa: {n: 'Sopa de letras', i: 'cuadricula', d: 'Ocho palabras navideñas escondidas. Gana quien las encuentre todas primero.', ayuda: 'Toque la primera letra y después la última de cada palabra. Pueden estar al derecho, al revés o en diagonal.'},
+  sopa: {n: 'Sopa de letras', i: 'cuadricula', d: 'Sopas grandes con cuenta regresiva. Cada quien la suya o todos en la misma, en tiempo real.', ayuda: 'Toque la primera letra y después la última de cada palabra. Pueden estar al derecho, al revés o en diagonal.'},
   crucigrama: {n: 'Crucigrama', i: 'rompecabezas', d: 'Pistas navideñas. Gana quien lo complete primero.', ayuda: 'Toque una pista o una casilla y escriba. Las palabras van sin tildes.'},
   descifra: {n: 'Descifra la palabra', i: 'revolver', d: 'Palabras con las letras revueltas. Gana quien las ordene todas primero.', ayuda: 'Ordene las letras y escriba la palabra. Las tildes no son necesarias.'}
 };
@@ -227,13 +227,15 @@ async function refrescarJuego(forzar = false) {
   try {
     const p = await rpc('juego_ver', {p_codigo: E.codigo});
     if (!E.datos) return;
+    if (p && p.ahora) { relojDif = Date.parse(p.ahora) - Date.now(); delete p.ahora; }
     const antes = E.datos.partida || null;
     const cambio = JSON.stringify(antes) !== JSON.stringify(p || null);
     E.datos.partida = p;
     if (cambio) juegoPendiente = true;
     if (E.tab !== 'jugar' || !juegoPendiente) return;
     const otro = !antes || !p || antes.id !== p.id || antes.estado !== p.estado;
-    if (escribiendoJuego() && !otro && !forzar) return;
+    if ((escribiendoJuego() || sopaOcupada()) && !otro && !forzar) return;
+    if (sopaOcupada() && !otro) return;
     juegoPendiente = false;
     repintarJuego();
   } catch (e) {
@@ -340,10 +342,328 @@ function panelJuegosOrg(p) {
     <div class="juegos-lista">${Object.entries(JUEGOS).map(([k, j]) => {
       const actual = abierta && p.juego === k;
       return `<div class="juego ${actual ? 'actual' : ''}"><span class="ico">${ic(j.i)}</span><div><b>${j.n}</b>${actual ? ' <span class="insignia si">En curso</span>' : ''}<p class="ayuda" style="margin:2px 0 0">${j.d}</p></div>
+        ${k === 'sopa' && !actual ? cfgSopaHTML() : ''}
         <div class="botones-juego">${k === 'loteria' && !actual ? `<label class="sr" for="jModo">Forma de ganar</label><select id="jModo" class="asignar" data-cambio="modo-loteria"><option value="linea" ${modoLoteria === 'linea' ? 'selected' : ''}>Gana con una línea</option><option value="llena" ${modoLoteria === 'llena' ? 'selected' : ''}>Gana con tabla llena</option></select>` : ''}
         ${actual ? `<button class="btn peligro chico" data-acc="juego-terminar" title="Terminar el juego en curso">Terminar</button>` : `<button class="btn ${abierta ? 'sec' : 'acen'} chico" data-acc="juego-iniciar" data-j="${k}" title="Iniciar ${j.n}">${ic(j.i, 's')}Iniciar</button>`}</div></div>`;
     }).join('')}</div></section>`;
 }
+
+const TEMAS_SOPA = {
+  clasicos: {n: 'Clásicos de la Navidad', l: [['Árbol'], ['Estrella'], ['Regalo'], ['Campana'], ['Luces'], ['Esfera'], ['Trineo'], ['Duende'], ['Nochebuena'], ['Reno'], ['Guirnalda'], ['Corona'], ['Vela'], ['Nieve'], ['Muérdago'], ['Calcetín'], ['Chimenea'], ['Listón'], ['Moño'], ['Ángel'], ['Bastón'], ['Escarcha'], ['Santa Claus'], ['Adornos'], ['Copo'], ['Muñeco de nieve']]},
+  nacimiento: {n: 'El nacimiento y tradiciones', l: [['Belén'], ['Pastor'], ['Buey'], ['Mula'], ['Posada'], ['Villancico'], ['Aguinaldo'], ['Pesebre'], ['Nacimiento'], ['Reyes Magos'], ['José'], ['María'], ['Niño Dios'], ['Portal'], ['Oveja'], ['Camello'], ['Incienso'], ['Mirra'], ['Peregrinos'], ['Manzanilla'], ['Adviento'], ['Piñata'], ['Cohetillo'], ['Quema del diablo'], ['Misa de gallo']]},
+  comida: {n: 'Comida y antojos de temporada', l: [['Tamales'], ['Ponche'], ['Galletas'], ['Chocolate'], ['Buñuelos'], ['Pavo'], ['Pan dulce'], ['Pierna'], ['Manzana'], ['Uvas'], ['Rompope'], ['Chuchitos'], ['Pasas'], ['Canela'], ['Turrón'], ['Ciruelas'], ['Nueces'], ['Jengibre'], ['Panetón'], ['Pastel'], ['Atol'], ['Piña'], ['Ensalada rusa'], ['Pollo relleno']]},
+  villancicos: {n: 'Villancicos y música navideña', adivina: true, l: [
+    ['Noche de paz', 'El villancico más cantado del mundo; nació en Austria en 1818'],
+    ['Feliz Navidad', 'Éxito de José Feliciano que mezcla español e inglés'],
+    ['Blanca Navidad', 'Sueña con una Navidad cubierta de nieve'],
+    ['Los peces en el río', 'Unos animales que nadan se emocionan por el nacimiento'],
+    ['El tamborilero', 'Un niño pobre que, en lugar de regalo, toca su instrumento'],
+    ['Mi burrito sabanero', 'Villancico venezolano: va camino de Belén en su animal'],
+    ['A la nanita nana', 'Canción de cuna para dormir al Niño'],
+    ['Arre borriquito', 'Le piden al burro que camine más rápido'],
+    ['Rodolfo el reno', 'El reno que tiene la nariz roja'],
+    ['Adeste fideles', 'Himno en latín que invita a los fieles a adorar'],
+    ['Cascabel', 'Versión en español de Jingle Bells'],
+    ['Vamos pastores vamos', 'Invitación a los pastores para ir a ver al Niño'],
+    ['La marimorena', 'Villancico español con el nombre de una mujer que armaba fiesta'],
+    ['Ya viene la vieja', 'Villancico de una anciana que trae el aguinaldo'],
+    ['Los campanilleros', 'Villancico andaluz de los que salen al amanecer con campanillas'],
+    ['Pandereta', 'Instrumento redondo con sonajas que se golpea con la mano'],
+    ['Zambomba', 'Instrumento de barro que suena al frotar una caña'],
+    ['Marimba', 'Instrumento nacional de Guatemala, de teclas de madera'],
+    ['Coro', 'Grupo de personas que canta junto'],
+    ['Villancico', 'Canción tradicional de la temporada'],
+    ['Tambor', 'Instrumento de percusión que se toca con baquetas'],
+    ['Guitarra', 'Instrumento de seis cuerdas que acompaña las posadas']
+  ]}
+};
+const TAMANOS_SOPA = {12: ['Mediana', 10], 15: ['Grande', 14], 18: ['Gigante', 18]};
+const COLORES_SOPA = 10;
+
+let cfgSopa = Object.assign({modo: 'separados', tema: 'todos', n: 15, ganadores: 1, cuenta: 5}, LS.leer('cv_cfg_sopa', {}));
+let relojDif = 0, sopaArrastre = null, sopaToque = null, sopaEnviando = false;
+const sopaOcupada = () => !!sopaArrastre || sopaEnviando;
+
+function temaSopa(k) {
+  if (TEMAS_SOPA[k]) return TEMAS_SOPA[k].l.map(([v, pista]) => ({v, pista, adivina: !!TEMAS_SOPA[k].adivina}));
+  return Object.values(TEMAS_SOPA).flatMap(t => t.l.map(([v, pista]) => ({v, pista, adivina: !!t.adivina})));
+}
+const nombreTema = k => TEMAS_SOPA[k]?.n || 'Todos los temas';
+
+function armarSopaViva(tema, N) {
+  const r = Math.random, meta = TAMANOS_SOPA[N][1];
+  const dirs = [[0, 1], [1, 0], [1, 1], [-1, 1], [0, -1], [-1, 0], [-1, -1], [1, -1]];
+  const g = Array.from({length: N}, () => Array(N).fill(''));
+  const vistos = new Set();
+  const lista = barajar(temaSopa(tema), r).map(o => ({...o, w: normal(o.v)})).filter(o => {
+    if (o.w.length < 3 || o.w.length > N || vistos.has(o.w)) return false;
+    vistos.add(o.w);
+    return true;
+  });
+  const elegidas = [];
+  for (const o of lista) {
+    if (elegidas.length >= meta + 4) break;
+    if (elegidas.some(e => e.w.includes(o.w) || o.w.includes(e.w))) continue;
+    elegidas.push(o);
+  }
+  elegidas.sort((a, b) => b.w.length - a.w.length);
+  const palabras = [];
+  for (const o of elegidas) {
+    if (palabras.length === meta) break;
+    const w = o.w;
+    let mejor = null;
+    for (let t = 0; t < 400; t++) {
+      const [dy, dx] = dirs[Math.floor(r() * dirs.length)];
+      const y0 = Math.floor(r() * N), x0 = Math.floor(r() * N);
+      const y1 = y0 + dy * (w.length - 1), x1 = x0 + dx * (w.length - 1);
+      if (y1 < 0 || y1 >= N || x1 < 0 || x1 >= N) continue;
+      let ok = true, cruces = 0;
+      for (let i = 0; i < w.length && ok; i++) { const c = g[y0 + dy * i][x0 + dx * i]; if (c && c !== w[i]) ok = false; else if (c) cruces++; }
+      if (!ok || cruces === w.length) continue;
+      if (!mejor || cruces > mejor.cruces) mejor = {y0, x0, dy, dx, cruces};
+      if (cruces > 0 || t > 120) break;
+    }
+    if (!mejor) continue;
+    for (let i = 0; i < w.length; i++) g[mejor.y0 + mejor.dy * i][mejor.x0 + mejor.dx * i] = w[i];
+    const item = {w, ver: o.v, y0: mejor.y0, x0: mejor.x0, dy: mejor.dy, dx: mejor.dx};
+    if (o.adivina) { item.adivina = true; item.pista = o.pista; }
+    palabras.push(item);
+  }
+  const L = 'AAAAABCCDDEEEEEFGHIIIILLLMMNNNOOOOPPRRRSSSSTTTUUUVYZÑ';
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (!g[y][x]) g[y][x] = L[Math.floor(r() * L.length)];
+  palabras.sort((a, b) => a.w.localeCompare(b.w));
+  return {n: N, g: g.map(f => f.join('')).join(''), palabras};
+}
+
+const ahoraSrv = () => Date.now() + relojDif;
+const mmss = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+const finPalabra = w => [w.pos[0] + w.pos[2] * (w.largo - 1), w.pos[1] + w.pos[3] * (w.largo - 1)];
+const sopaJugable = () => { const p = E.datos?.partida; return !!(p && p.sopa && p.juego_yo && p.estado === 'abierta' && !p.termine && ahoraSrv() >= Date.parse(p.empieza_en)); };
+
+const sopaDibujadas = new Set();
+function trazo(p, w, cls) {
+  const [y1, x1] = finPalabra(w), k = p.id + ':' + w.i + ':' + cls;
+  const nueva = !sopaDibujadas.has(k) && cls !== 't sol';
+  sopaDibujadas.add(k);
+  return `<line class="${cls}${nueva ? ' nueva' : ''}" pathLength="1" x1="${w.pos[1] + .5}" y1="${w.pos[0] + .5}" x2="${x1 + .5}" y2="${y1 + .5}" />`;
+}
+
+function tableroSopa(p) {
+  const s = p.sopa, N = s.n, juntos = p.config?.modo === 'juntos', fin = p.estado !== 'abierta';
+  const antes = !fin && ahoraSrv() < Date.parse(p.empieza_en);
+  const ini = sopaToque && sopaToque.id === p.id ? sopaToque : null;
+  const halladas = s.palabras.filter(w => w.hallada).length;
+  const yoC = (s.marcador || []).find(x => x.yo)?.color;
+  const lineas = s.palabras.filter(w => w.pos).map(w => trazo(p, w, w.hallada ? (juntos ? `t j${w.color ?? 0}` : yoC != null ? `t j${yoC}` : 't mio') : 't sol')).join('');
+  const celdas = [];
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const l = s.g[y * N + x], i = ini && ini.y === y && ini.x === x;
+    celdas.push(`<button class="sl ${i ? 'inicio' : ''}" id="sl-${y}-${x}" data-y="${y}" data-x="${x}" tabindex="${y === 0 && x === 0 ? 0 : -1}" aria-label="${l}, fila ${y + 1}, columna ${x + 1}${i ? ', seleccionada' : ''}" ${antes ? 'disabled' : ''}>${l}</button>`);
+  }
+  let estado = '';
+  if (fin) {
+    const m = s.marcador || [];
+    if (juntos) estado = m.length ? `<div class="ganador-juego">${estrella()}<span>${halladas === s.palabras.length ? 'Encontraron todas las palabras.' : 'El juego terminó.'} ${m[0].yo ? `Usted ganó con ${m[0].cuantas}.` : `Ganó ${esc(m[0].nombre)} con ${m[0].cuantas}.`}</span></div>` : '<div class="estado-falta">El juego terminó sin palabras encontradas.</div>';
+    else {
+      const top = m.filter(x => x.segundos);
+      estado = top.length ? `<div class="ganador-juego">${estrella()}<span>${top[0].yo ? 'Usted ganó esta sopa.' : `Ganó ${esc(top[0].nombre)}.`}${p.termine && !top[0].yo ? ` Usted terminó en el lugar ${top.findIndex(x => x.yo) + 1}.` : ''}</span></div>` : '<div class="estado-falta">El juego terminó. Las palabras que faltaban se marcan con una línea delgada.</div>';
+    }
+  } else if (p.termine) {
+    estado = `<div class="estado-ok">${ic('check', 's')}Usted encontró todas las palabras. Espere a que terminen los demás.</div>`;
+  }
+  const reglas = juntos ? 'Todos buscan en la misma sopa. Cada palabra es de quien la encuentra primero.' : `Cada quien resuelve la misma sopa en su teléfono. ${(p.config?.ganadores || 1) === 1 ? 'Termina cuando alguien la complete.' : `Termina cuando la completen ${p.config.ganadores} personas.`}`;
+  return `<section class="panel sopa-panel">
+    <div class="sopa-cab"><div><p class="eyebrow">${esc(nombreTema(p.config?.tema))} · ${TAMANOS_SOPA[N] ? TAMANOS_SOPA[N][0].toLowerCase() : ''} ${N}×${N}</p><h2>${juntos ? 'Todos en una sopa' : 'Cada quien su sopa'}</h2><p class="ayuda" style="margin:4px 0 0">${reglas}${!fin && p.juego_yo ? ' Arrastre el dedo de la primera a la última letra, o tóquelas una después de otra.' : ''}</p></div>
+      <div class="sopa-reloj" title="Tiempo de juego">${ic('reloj', 's')}<span data-reloj-sopa>${antes ? '0:00' : mmss(Math.max(0, Math.floor(((fin ? Date.parse(p.terminada_en) : ahoraSrv()) - Date.parse(p.empieza_en)) / 1000)))}</span></div></div>
+    ${estado}
+    <div class="sopa-marco ${antes ? 'esperando' : ''} ${p.juego_yo && !fin && !p.termine ? '' : 'solo-ver'}">
+      <svg class="sopa-trazos" viewBox="0 0 ${N} ${N}" preserveAspectRatio="none" aria-hidden="true">${lineas}<line id="sopaSel" class="t sel" x1="0" y1="0" x2="0" y2="0" /></svg>
+      <div class="sopa-g" id="sopaG" style="--n:${N}" role="grid" aria-label="Sopa de letras de ${N} por ${N}">${celdas.join('')}</div>
+      ${antes ? `<div class="sopa-cuenta" aria-live="assertive"><span data-cuenta>${Math.ceil((Date.parse(p.empieza_en) - ahoraSrv()) / 1000)}</span><small>Prepárese</small></div>` : ''}
+    </div>
+    <p class="cuenta-juego sopa-cuenta-txt" aria-live="polite"><b>${halladas}</b> de ${s.palabras.length} palabras${juntos ? ' encontradas entre todos' : ''}</p>
+  </section>`;
+}
+
+function listaSopa(p) {
+  const s = p.sopa, juntos = p.config?.modo === 'juntos', yoC = (s.marcador || []).find(x => x.yo)?.color;
+  const adiv = s.palabras.some(w => w.adivina);
+  return `<section class="panel"><div class="titulo-sec"><div><h2>Palabras</h2><p>${adiv ? 'Las de villancicos se adivinan por la pista; van sin espacios.' : 'Pueden ir en cualquier dirección.'}</p></div></div>
+    <ul class="sopa-lista">${s.palabras.map(w => {
+      const t = w.w ? (w.ver || w.w) : w.pista;
+      const sub = w.adivina ? (w.w ? w.pista : `${w.largo} letras`) : '';
+      return `<li class="${w.hallada ? 'hallada' : ''} ${w.adivina ? 'adiv' : ''}">${w.hallada ? `<span class="marca ${juntos ? 'j' + (w.color ?? 0) : yoC != null ? 'j' + yoC : 'mio'}" aria-hidden="true"></span>` : '<span class="marca" aria-hidden="true"></span>'}<span><span class="txt">${esc(t)}</span>${sub ? `<small>${esc(sub)}</small>` : ''}${juntos && w.quien ? `<small class="quien">${esc(w.quien)}</small>` : ''}</span></li>`;
+    }).join('')}</ul></section>`;
+}
+
+function marcadorSopa(p) {
+  const s = p.sopa, m = s.marcador || [], total = s.palabras.length, juntos = p.config?.modo === 'juntos';
+  return `<section class="panel"><div class="titulo-sec"><div><h2>Marcador</h2><p>${juntos ? 'Palabras de cada quien.' : 'Avance de cada participante.'} ${p.estado === 'abierta' ? 'Se actualiza cada segundo.' : 'Resultado final.'}</p></div></div>
+    ${m.length ? `<ol class="marcador">${m.map((x, i) => `<li class="${x.yo ? 'yo' : ''} ${i === 0 && (juntos || x.segundos) ? 'primero' : ''}"><span class="puesto">${i === 0 && (juntos || x.segundos) ? estrella() : i + 1}</span><span class="punto j${x.color ?? 0}" aria-hidden="true"></span><b>${esc(x.nombre)}${x.yo ? ' <small>(usted)</small>' : ''}</b><span class="pts">${!juntos && x.segundos ? duracion(x.segundos) : `${x.cuantas}${juntos ? '' : ' / ' + total}`}</span>${juntos ? '' : `<span class="barra" aria-hidden="true"><i style="transform:scaleX(${(x.cuantas / total).toFixed(3)})"></i></span>`}</li>`).join('')}</ol>` : `<p class="vacio">${p.estado === 'abierta' ? 'Aún nadie encuentra una palabra.' : 'Nadie encontró palabras.'}</p>`}</section>`;
+}
+
+function cfgSopaHTML() {
+  const op = (k, v, t) => `<option value="${v}" ${String(cfgSopa[k]) === String(v) ? 'selected' : ''}>${t}</option>`;
+  const sel = (k, et, ops) => `<label class="campo-juego"><span>${et}</span><select class="asignar" data-cambio="cfg-sopa" data-k="${k}">${ops}</select></label>`;
+  return `<div class="sopa-cfg">
+    ${sel('modo', 'Forma de jugar', op('modo', 'separados', 'Separados: cada quien su sopa') + op('modo', 'juntos', 'Juntos: una sopa para todos'))}
+    ${sel('tema', 'Tema', op('tema', 'todos', 'Todos los temas') + Object.entries(TEMAS_SOPA).map(([k, t]) => op('tema', k, t.n)).join(''))}
+    ${sel('n', 'Tamaño', Object.entries(TAMANOS_SOPA).map(([k, [t, c]]) => op('n', k, `${t} ${k}×${k} · ${c} palabras`)).join(''))}
+    ${cfgSopa.modo === 'juntos' ? '' : sel('ganadores', 'Termina cuando', op('ganadores', 1, 'Termine el primero') + op('ganadores', 2, 'Terminen los primeros 2') + op('ganadores', 3, 'Terminen los primeros 3'))}
+    ${sel('cuenta', 'Cuenta regresiva', [3, 5, 10].map(n => op('cuenta', n, `${n} segundos`)).join(''))}
+  </div>`;
+}
+
+function vistaSopa(p, org) {
+  const t = tableroSopa(p), l = listaSopa(p), m = marcadorSopa(p);
+  if (org) return `<div class="rejilla"><div class="columna">${t}${l}</div><div class="columna">${m}${panelJuegosOrg(p)}</div></div>`;
+  return `<div class="sopa-zona"><div class="columna">${t}</div><div class="columna">${l}${m}</div></div>`;
+}
+
+function lineaDe(y0, x0, y1, x1) {
+  const dy = Math.sign(y1 - y0), dx = Math.sign(x1 - x0), n = Math.max(Math.abs(y1 - y0), Math.abs(x1 - x0)) + 1;
+  return {dy, dx, n};
+}
+function ajustarFin(y0, x0, y, x, N) {
+  const dy = y - y0, dx = x - x0;
+  if (!dy && !dx) return [y0, x0];
+  const k = Math.round(Math.atan2(dy, dx) / (Math.PI / 4));
+  const sy = Math.round(Math.sin(k * Math.PI / 4)), sx = Math.round(Math.cos(k * Math.PI / 4));
+  let n = Math.max(0, Math.round((dy * sy + dx * sx) / (sy * sy + sx * sx)));
+  while (n > 0 && (y0 + sy * n < 0 || y0 + sy * n >= N || x0 + sx * n < 0 || x0 + sx * n >= N)) n--;
+  return [y0 + sy * n, x0 + sx * n];
+}
+function pintarSel(y0, x0, y1, x1, cls = '') {
+  const l = document.getElementById('sopaSel');
+  if (!l) return;
+  l.setAttribute('x1', x0 + .5); l.setAttribute('y1', y0 + .5); l.setAttribute('x2', x1 + .5); l.setAttribute('y2', y1 + .5);
+  l.setAttribute('class', `t sel visible ${cls}`);
+}
+function quitarSel(cls) {
+  const l = document.getElementById('sopaSel');
+  if (!l) return;
+  if (cls) { l.setAttribute('class', `t sel visible ${cls}`); setTimeout(() => l.setAttribute('class', 't sel'), 420); }
+  else l.setAttribute('class', 't sel');
+}
+function marcarToque(y, x) {
+  document.querySelectorAll('#sopaG .sl.inicio').forEach(e => e.classList.remove('inicio'));
+  if (y != null) document.getElementById(`sl-${y}-${x}`)?.classList.add('inicio');
+}
+
+async function hallarSopa(y0, x0, y1, x1) {
+  const p = E.datos.partida, s = p.sopa, N = s.n, {dy, dx, n} = lineaDe(y0, x0, y1, x1);
+  let txt = '';
+  for (let i = 0; i < n; i++) txt += s.g[(y0 + dy * i) * N + x0 + dx * i];
+  const rev = [...txt].reverse().join('');
+  const pend = s.palabras.filter(w => !w.hallada);
+  if (n < 3 || !pend.some(w => w.w ? w.w === txt || w.w === rev : w.largo === n)) { quitarSel('mala'); return; }
+  pintarSel(y0, x0, y1, x1, 'enviando');
+  sopaEnviando = true;
+  try {
+    const r = await rpc('yo_sopa_hallar', {p_codigo: E.codigo, p_partida: p.id, p_y0: y0, p_x0: x0, p_y1: y1, p_x1: x1});
+    sopaEnviando = false;
+    if (r.ok) {
+      const w = s.palabras[r.i];
+      if (w && !w.hallada) { w.hallada = true; w.mia = true; w.pos = [y0, x0, dy, dx]; if (!w.w) w.w = txt; }
+      if (r.termine) aviso(r.puesto === 1 ? 'Encontró todas. Usted terminó en primer lugar.' : `Encontró todas. Usted terminó en el lugar ${r.puesto}.`);
+      repintarJuego();
+      refrescarJuego(true);
+    } else if (r.motivo === 'ya') {
+      quitarSel('mala');
+      aviso(`${r.quien || 'Alguien'} ya encontró esa palabra`, true);
+      refrescarJuego(true);
+    } else quitarSel('mala');
+  } catch (e) {
+    sopaEnviando = false;
+    quitarSel('mala');
+    aviso(e.message, true);
+    refrescarJuego(true);
+  }
+}
+
+function toqueSopa(y, x) {
+  const p = E.datos.partida;
+  if (!sopaToque || sopaToque.id !== p.id) { sopaToque = {id: p.id, y, x}; marcarToque(y, x); return; }
+  const a = sopaToque;
+  sopaToque = null;
+  marcarToque(null);
+  if (a.y === y && a.x === x) return;
+  const [y1, x1] = ajustarFin(a.y, a.x, y, x, p.sopa.n);
+  if (y1 !== y || x1 !== x) { aviso('Seleccione letras en línea recta', true); return; }
+  hallarSopa(a.y, a.x, y, x);
+}
+
+function celdaEn(ev) {
+  const el = document.elementFromPoint(ev.clientX, ev.clientY);
+  const c = el && el.closest ? el.closest('#sopaG .sl') : null;
+  return c ? [+c.dataset.y, +c.dataset.x] : null;
+}
+app.addEventListener('pointerdown', e => {
+  const c = e.target.closest?.('#sopaG .sl');
+  if (!c || !sopaJugable() || sopaEnviando || (e.pointerType === 'mouse' && e.button !== 0)) return;
+  e.preventDefault();
+  const y = +c.dataset.y, x = +c.dataset.x;
+  sopaArrastre = {id: e.pointerId, y0: y, x0: x, y1: y, x1: x};
+  document.getElementById('sopaG')?.setPointerCapture?.(e.pointerId);
+  pintarSel(y, x, y, x);
+});
+app.addEventListener('pointermove', e => {
+  const a = sopaArrastre;
+  if (!a || e.pointerId !== a.id) return;
+  const c = celdaEn(e);
+  if (!c) return;
+  const [y1, x1] = ajustarFin(a.y0, a.x0, c[0], c[1], E.datos.partida.sopa.n);
+  if (y1 === a.y1 && x1 === a.x1) return;
+  a.y1 = y1; a.x1 = x1;
+  pintarSel(a.y0, a.x0, y1, x1);
+});
+function soltarSopa(e, cancelar) {
+  const a = sopaArrastre;
+  if (!a || e.pointerId !== a.id) return;
+  sopaArrastre = null;
+  if (cancelar) { quitarSel(); return; }
+  if (a.y0 === a.y1 && a.x0 === a.x1) { quitarSel(); toqueSopa(a.y0, a.x0); }
+  else { sopaToque = null; marcarToque(null); hallarSopa(a.y0, a.x0, a.y1, a.x1); }
+  if (juegoPendiente && !sopaEnviando) { juegoPendiente = false; repintarJuego(); }
+}
+app.addEventListener('pointerup', e => soltarSopa(e, false));
+app.addEventListener('pointercancel', e => soltarSopa(e, true));
+app.addEventListener('click', e => {
+  const c = e.target.closest?.('#sopaG .sl');
+  if (!c || e.detail !== 0 || !sopaJugable()) return;
+  toqueSopa(+c.dataset.y, +c.dataset.x);
+});
+app.addEventListener('keydown', e => {
+  const c = e.target.closest?.('#sopaG .sl');
+  if (!c) return;
+  const d = {ArrowRight: [0, 1], ArrowLeft: [0, -1], ArrowDown: [1, 0], ArrowUp: [-1, 0]}[e.key];
+  if (!d) return;
+  e.preventDefault();
+  const sig = document.getElementById(`sl-${+c.dataset.y + d[0]}-${+c.dataset.x + d[1]}`);
+  if (sig) { c.tabIndex = -1; sig.tabIndex = 0; sig.focus(); }
+});
+
+let cuentaVista = null;
+setInterval(() => {
+  const p = E.datos?.partida;
+  if (!p || !p.sopa || E.tab !== 'jugar' || document.hidden) return;
+  const ini = Date.parse(p.empieza_en), ahora = ahoraSrv();
+  const c = document.querySelector('[data-cuenta]');
+  if (ahora < ini) {
+    const n = String(Math.ceil((ini - ahora) / 1000));
+    if (c && c.textContent !== n) { c.textContent = n; c.classList.remove('late'); void c.offsetWidth; c.classList.add('late'); }
+  } else if (document.querySelector('.sopa-marco.esperando') && !sopaOcupada()) repintarJuego();
+  const r = document.querySelector('[data-reloj-sopa]');
+  if (r && ahora >= ini) {
+    const fin = p.estado !== 'abierta' && p.terminada_en ? Date.parse(p.terminada_en) : ahora;
+    const t = mmss(Math.max(0, Math.floor((fin - ini) / 1000)));
+    if (r.textContent !== t) r.textContent = t;
+  }
+}, 200);
+setInterval(() => {
+  const p = E.datos?.partida;
+  if (!document.hidden && E.tab === 'jugar' && p && p.sopa && p.estado === 'abierta') refrescarJuego();
+}, 1000);
 
 function vistaJugar(org) {
   const p = E.datos.partida;
@@ -351,6 +671,7 @@ function vistaJugar(org) {
     const vacio = `<section class="panel"><p class="vacio">${org ? 'Elija un juego para comenzar. Los invitados lo verán en su teléfono.' : 'El organizador iniciará los juegos durante el convivio. Esta pantalla se actualiza sola.'}</p></section>`;
     return org ? `<div class="rejilla"><div class="columna">${vacio}</div><div class="columna">${panelJuegosOrg(p)}</div></div>` : vacio;
   }
+  if (p.juego === 'sopa' && p.sopa) return vistaSopa(p, org);
   const lot = p.juego === 'loteria';
   const principal = lot ? loteriaHTML(p, org) : (p.juego_yo ? puzzleHTML(p) : `<section class="panel"><div class="titulo-sec"><div><h2>${JUEGOS[p.juego].n}</h2><p>${p.estado === 'abierta' ? 'En curso. Los invitados lo están resolviendo en su teléfono.' : 'Juego terminado.'}</p></div></div></section>`);
   if (org) return `<div class="rejilla"><div class="columna">${principal}</div><div class="columna">${lot ? '' : resultadosJuego(p)}${panelJuegosOrg(p)}</div></div>`;
@@ -365,7 +686,8 @@ Object.assign(ACC, {
     const j = b.dataset.j, p = E.datos.partida;
     if (p && p.estado === 'abierta' && !await confirmar({titulo: `¿Iniciar ${JUEGOS[j].n}?`, texto: `Se terminará «${JUEGOS[p.juego].n}», que está en curso.`, si: 'Iniciar', tipo: 'acen'})) return;
     await conCarga(b, async () => {
-      await rpc('admin_juego_iniciar', {p_codigo: E.codigo, p_juego: j, p_modo: j === 'loteria' ? modoLoteria : 'linea'});
+      if (j === 'sopa') await rpc('admin_juego_iniciar', {p_codigo: E.codigo, p_juego: j, p_modo: 'linea', p_config: {modo: cfgSopa.modo, tema: cfgSopa.tema, ganadores: +cfgSopa.ganadores, cuenta: +cfgSopa.cuenta}, p_sopa: armarSopaViva(cfgSopa.tema, +cfgSopa.n)});
+      else await rpc('admin_juego_iniciar', {p_codigo: E.codigo, p_juego: j, p_modo: j === 'loteria' ? modoLoteria : 'linea'});
       await refrescarJuego(true);
       aviso(`${JUEGOS[j].n}: juego iniciado`);
     });
@@ -489,6 +811,11 @@ app.addEventListener('input', e => {
 });
 app.addEventListener('change', e => {
   if (e.target.dataset.cambio === 'modo-loteria') modoLoteria = e.target.value === 'llena' ? 'llena' : 'linea';
+  if (e.target.dataset.cambio === 'cfg-sopa') {
+    cfgSopa[e.target.dataset.k] = e.target.value;
+    LS.poner('cv_cfg_sopa', cfgSopa);
+    if (e.target.dataset.k === 'modo') repintarJuego();
+  }
 });
 app.addEventListener('keydown', e => {
   const t = e.target;

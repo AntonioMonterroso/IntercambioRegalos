@@ -549,7 +549,7 @@ async function refrescar(forzar = false) {
     if (tabs !== tabsAntes) { pintarPanel(); return; }
     document.querySelectorAll('.pestana').forEach(b => { const t = pestanasDe().find(x => x[0] === b.dataset.tab); const n = b.querySelector('.num'); if (n && t) { n.textContent = t[3]; n.hidden = !t[3]; } });
     pintarEncabezado();
-    if (!escribiendo && !deseosSucio && !dietaSucio && !progBorrador && E.tab !== 'ajustes') pintarContenido();
+    if (!escribiendo && !deseosSucio && !dietaSucio && !progBorrador && E.tab !== 'ajustes' && !(typeof sopaOcupada === 'function' && sopaOcupada())) pintarContenido();
     pintarSesion();
   } catch (e) {
     if (/no válido|No encontramos/.test(e.message) && E.vista === 'organizador' && E.datos.yo) {

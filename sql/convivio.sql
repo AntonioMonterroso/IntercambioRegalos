@@ -15,6 +15,7 @@ drop function if exists public.yo_deseos(text, text);
 drop function if exists public.yo_compre(text, boolean);
 drop function if exists public.ir_admin(text);
 drop function if exists public.ir_quitar_sorteo(uuid);
+drop function if exists public.admin_juego_iniciar(text, text, text);
 drop table if exists public.participantes cascade;
 drop table if exists public.intercambios cascade;
 
@@ -207,10 +208,23 @@ create table if not exists public.partida_jugadores (
   primary key (partida_id, invitado_id)
 );
 
+alter table public.partidas add column if not exists config jsonb;
+alter table public.partidas add column if not exists sopa jsonb;
+alter table public.partidas add column if not exists empieza_en timestamptz;
+alter table public.partida_jugadores add column if not exists halladas int[] not null default '{}';
+
+create table if not exists public.partida_hallazgos (
+  partida_id uuid not null references public.partidas(id) on delete cascade,
+  palabra int not null,
+  invitado_id uuid references public.invitados(id) on delete set null,
+  hallada_en timestamptz not null default now(),
+  primary key (partida_id, palabra)
+);
+
 do $$
 declare t text;
 begin
-  foreach t in array array['convivios', 'invitados', 'llevar', 'llevar_apuntes', 'programa', 'premios', 'votaciones', 'votos', 'fotos', 'menu', 'encuestas', 'encuesta_votos', 'viajes', 'viaje_pasajeros', 'canciones', 'mensajes', 'partidas', 'partida_jugadores'] loop
+  foreach t in array array['convivios', 'invitados', 'llevar', 'llevar_apuntes', 'programa', 'premios', 'votaciones', 'votos', 'fotos', 'menu', 'encuestas', 'encuesta_votos', 'viajes', 'viaje_pasajeros', 'canciones', 'mensajes', 'partidas', 'partida_jugadores', 'partida_hallazgos'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('revoke all on table public.%I from anon, authenticated', t);
   end loop;
@@ -1718,6 +1732,79 @@ begin
 end
 $$;
 
+create or replace function public.cv_sopa_publica(p public.partidas, p_invitado uuid)
+returns json
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  juntos boolean := coalesce(p.config->>'modo', 'separados') = 'juntos';
+  fin boolean := p.estado <> 'abierta';
+  mias int[] := '{}';
+begin
+  if p_invitado is not null then
+    select halladas into mias from public.partida_jugadores where partida_id = p.id and invitado_id = p_invitado;
+    mias := coalesce(mias, '{}');
+  end if;
+  return json_build_object(
+    'n', (p.sopa->>'n')::int,
+    'g', p.sopa->>'g',
+    'palabras', (
+      select json_agg(json_build_object(
+        'i', x.i,
+        'w', case when not x.adivina or x.hallada or fin then x.w end,
+        'ver', case when not x.adivina or x.hallada or fin then x.ver end,
+        'adivina', x.adivina,
+        'pista', x.pista,
+        'largo', char_length(x.w),
+        'hallada', x.hallada,
+        'pos', case when x.hallada or fin then json_build_array(x.y0, x.x0, x.dy, x.dx) end,
+        'quien', x.quien,
+        'color', x.color,
+        'mia', x.mia
+      ) order by x.i)
+      from (
+        select t.ord::int - 1 as i, t.e->>'w' as w, coalesce(t.e->>'ver', t.e->>'w') as ver, coalesce(t.e->>'pista', '') as pista,
+          coalesce((t.e->>'adivina')::boolean, false) as adivina,
+          (t.e->>'y0')::int as y0, (t.e->>'x0')::int as x0, (t.e->>'dy')::int as dy, (t.e->>'dx')::int as dx,
+          case when juntos then h.palabra is not null else (t.ord::int - 1) = any(mias) end as hallada,
+          case when juntos then hi.nombre end as quien,
+          case when juntos then cv_color(p.convivio_id, h.invitado_id) end as color,
+          case when juntos then h.invitado_id is not distinct from p_invitado and h.palabra is not null else (t.ord::int - 1) = any(mias) end as mia
+        from jsonb_array_elements(p.sopa->'palabras') with ordinality t(e, ord)
+        left join public.partida_hallazgos h on juntos and h.partida_id = p.id and h.palabra = t.ord::int - 1
+        left join public.invitados hi on hi.id = h.invitado_id
+      ) x
+    ),
+    'marcador', case when juntos then coalesce((
+      select json_agg(json_build_object('nombre', i.nombre, 'cuantas', m.cuantas, 'color', cv_color(p.convivio_id, i.id), 'yo', i.id is not distinct from p_invitado) order by m.cuantas desc, m.ultima)
+      from (select invitado_id, count(*) as cuantas, max(hallada_en) as ultima from public.partida_hallazgos where partida_id = p.id and invitado_id is not null group by invitado_id) m
+      join public.invitados i on i.id = m.invitado_id
+    ), '[]'::json) else coalesce((
+      select json_agg(json_build_object('nombre', i.nombre, 'cuantas', cardinality(j.halladas), 'color', cv_color(p.convivio_id, i.id), 'yo', i.id is not distinct from p_invitado,
+        'segundos', case when j.terminado_en is not null then greatest(1, extract(epoch from j.terminado_en - coalesce(p.empieza_en, p.iniciada_en))::int) end)
+        order by j.terminado_en nulls last, cardinality(j.halladas) desc, i.nombre)
+      from public.partida_jugadores j join public.invitados i on i.id = j.invitado_id
+      where j.partida_id = p.id and cardinality(j.halladas) > 0
+    ), '[]'::json) end
+  );
+end
+$$;
+
+create or replace function public.cv_color(p_convivio uuid, p_invitado uuid)
+returns int
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select case when p_invitado is null then null else (
+    select (n - 1)::int % 10 from (select id, row_number() over (order by nombre, id) n from public.invitados where convivio_id = p_convivio) r where r.id = p_invitado
+  ) end
+$$;
+
 create or replace function public.cv_partida(p_convivio uuid, p_invitado uuid)
 returns json
 language plpgsql
@@ -1749,6 +1836,8 @@ begin
     'juego_yo', p_invitado is not null,
     'tablero', t,
     'termine', mio is not null,
+    'config', p.config, 'empieza_en', p.empieza_en,
+    'sopa', case when p.juego = 'sopa' and p.sopa is not null then cv_sopa_publica(p, p_invitado) end,
     'resultados', coalesce((
       select json_agg(json_build_object('nombre', i.nombre, 'segundos', greatest(1, extract(epoch from j.terminado_en - p.iniciada_en)::int)) order by j.terminado_en)
       from public.partida_jugadores j join public.invitados i on i.id = j.invitado_id
@@ -1781,11 +1870,11 @@ begin
   if not v.act_juegos then
     return null;
   end if;
-  return cv_partida(v.id, yo);
+  return (cv_partida(v.id, yo)::jsonb || jsonb_build_object('ahora', now()))::json;
 end
 $$;
 
-create or replace function public.admin_juego_iniciar(p_codigo text, p_juego text, p_modo text default 'linea')
+create or replace function public.admin_juego_iniciar(p_codigo text, p_juego text, p_modo text default 'linea', p_config jsonb default null, p_sopa jsonb default null)
 returns void
 language plpgsql
 security definer
@@ -1794,6 +1883,13 @@ as $$
 declare
   v public.convivios := cv_admin(p_codigo);
   nueva uuid;
+  cfg jsonb;
+  n int;
+  g text;
+  e jsonb;
+  w text;
+  y int; x int; dy int; dx int; k int;
+  cuenta int;
 begin
   if not v.act_juegos then
     raise exception 'Active primero los juegos navideños en Ajustes' using errcode = 'P0001';
@@ -1801,13 +1897,119 @@ begin
   if p_juego is null or p_juego not in ('loteria', 'sopa', 'crucigrama', 'descifra') then
     raise exception 'Juego no válido' using errcode = 'P0001';
   end if;
+  if p_juego = 'sopa' then
+    if p_sopa is null then
+      raise exception 'Actualice la página para iniciar la sopa de letras' using errcode = 'P0001';
+    end if;
+    n := (p_sopa->>'n')::int;
+    g := p_sopa->>'g';
+    if n is null or n not in (12, 15, 18) or g is null or char_length(g) <> n * n or g !~ '^[A-ZÑ]+$' then
+      raise exception 'La sopa de letras no es válida' using errcode = 'P0001';
+    end if;
+    if jsonb_typeof(p_sopa->'palabras') <> 'array' or jsonb_array_length(p_sopa->'palabras') not between 4 and 30 then
+      raise exception 'La sopa de letras no es válida' using errcode = 'P0001';
+    end if;
+    for e in select * from jsonb_array_elements(p_sopa->'palabras') loop
+      w := e->>'w';
+      y := (e->>'y0')::int; x := (e->>'x0')::int; dy := (e->>'dy')::int; dx := (e->>'dx')::int;
+      if w is null or w !~ '^[A-ZÑ]{3,18}$' or dy not between -1 and 1 or dx not between -1 and 1 or (dy = 0 and dx = 0)
+         or char_length(coalesce(e->>'pista', '')) > 160 or char_length(coalesce(e->>'ver', '')) > 40 then
+        raise exception 'La sopa de letras no es válida' using errcode = 'P0001';
+      end if;
+      for k in 0 .. char_length(w) - 1 loop
+        if y + dy * k not between 0 and n - 1 or x + dx * k not between 0 and n - 1
+           or substr(g, (y + dy * k) * n + (x + dx * k) + 1, 1) <> substr(w, k + 1, 1) then
+          raise exception 'La sopa de letras no es válida' using errcode = 'P0001';
+        end if;
+      end loop;
+    end loop;
+    cuenta := case when (p_config->>'cuenta') in ('3', '5', '10') then (p_config->>'cuenta')::int else 5 end;
+    cfg := jsonb_build_object(
+      'modo', case when p_config->>'modo' = 'juntos' then 'juntos' else 'separados' end,
+      'ganadores', case when (p_config->>'ganadores') in ('1', '2', '3') then (p_config->>'ganadores')::int else 1 end,
+      'cuenta', cuenta,
+      'tema', left(coalesce(p_config->>'tema', ''), 40)
+    );
+  end if;
   update public.partidas set estado = 'terminada', terminada_en = now() where convivio_id = v.id and estado = 'abierta';
-  insert into public.partidas (convivio_id, juego, modo, semilla)
-  values (v.id, p_juego, case when p_modo = 'llena' then 'llena' else 'linea' end, 1 + floor(random() * 2147483000)::int)
+  insert into public.partidas (convivio_id, juego, modo, semilla, config, sopa, empieza_en)
+  values (v.id, p_juego, case when p_modo = 'llena' then 'llena' else 'linea' end, 1 + floor(random() * 2147483000)::int,
+    cfg, case when p_juego = 'sopa' then jsonb_build_object('n', n, 'g', g, 'palabras', p_sopa->'palabras') end,
+    case when p_juego = 'sopa' then now() + make_interval(secs => cuenta + 1) end)
   returning id into nueva;
   if p_juego = 'loteria' then
     perform cv_tablero(nueva, i.id) from public.invitados i where i.convivio_id = v.id;
   end if;
+end
+$$;
+
+create or replace function public.yo_sopa_hallar(p_codigo text, p_partida uuid, p_y0 int, p_x0 int, p_y1 int, p_x1 int)
+returns json
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  yo public.invitados := cv_yo(p_codigo);
+  p public.partidas;
+  idx int;
+  total int;
+  mias int[];
+  quien text;
+  fin int;
+begin
+  select * into p from public.partidas where id = p_partida and convivio_id = yo.convivio_id for update;
+  if not found or p.juego <> 'sopa' or p.sopa is null then
+    raise exception 'Juego no válido' using errcode = 'P0001';
+  end if;
+  if p.estado <> 'abierta' then
+    raise exception 'Este juego ya terminó' using errcode = 'P0001';
+  end if;
+  if now() < p.empieza_en then
+    raise exception 'Espere a que termine la cuenta regresiva' using errcode = 'P0001';
+  end if;
+  select t.ord::int - 1 into idx
+  from jsonb_array_elements(p.sopa->'palabras') with ordinality t(e, ord)
+  cross join lateral (select (t.e->>'y0')::int y0, (t.e->>'x0')::int x0,
+    (t.e->>'y0')::int + (t.e->>'dy')::int * (char_length(t.e->>'w') - 1) y1,
+    (t.e->>'x0')::int + (t.e->>'dx')::int * (char_length(t.e->>'w') - 1) x1) c
+  where (c.y0 = p_y0 and c.x0 = p_x0 and c.y1 = p_y1 and c.x1 = p_x1) or (c.y0 = p_y1 and c.x0 = p_x1 and c.y1 = p_y0 and c.x1 = p_x0)
+  order by t.ord limit 1;
+  if idx is null then
+    return json_build_object('ok', false, 'motivo', 'no');
+  end if;
+  total := jsonb_array_length(p.sopa->'palabras');
+  if coalesce(p.config->>'modo', 'separados') = 'juntos' then
+    insert into public.partida_hallazgos (partida_id, palabra, invitado_id) values (p.id, idx, yo.id) on conflict do nothing;
+    if not found then
+      select i.nombre into quien from public.partida_hallazgos h left join public.invitados i on i.id = h.invitado_id where h.partida_id = p.id and h.palabra = idx;
+      return json_build_object('ok', false, 'motivo', 'ya', 'quien', quien, 'i', idx);
+    end if;
+    insert into public.partida_jugadores (partida_id, invitado_id) values (p.id, yo.id) on conflict do nothing;
+    if (select count(*) from public.partida_hallazgos where partida_id = p.id) >= total then
+      update public.partidas set estado = 'terminada', terminada_en = now(),
+        ganador_id = (select invitado_id from public.partida_hallazgos where partida_id = p.id and invitado_id is not null group by invitado_id order by count(*) desc, max(hallada_en) limit 1)
+      where id = p.id;
+      return json_build_object('ok', true, 'i', idx, 'fin', true);
+    end if;
+    return json_build_object('ok', true, 'i', idx);
+  end if;
+  insert into public.partida_jugadores (partida_id, invitado_id, halladas) values (p.id, yo.id, array[idx])
+  on conflict (partida_id, invitado_id) do update
+    set halladas = case when idx = any(public.partida_jugadores.halladas) then public.partida_jugadores.halladas else public.partida_jugadores.halladas || idx end
+  returning halladas into mias;
+  if cardinality(mias) >= total then
+    update public.partida_jugadores set terminado_en = coalesce(terminado_en, now()) where partida_id = p.id and invitado_id = yo.id;
+    if p.ganador_id is null then
+      update public.partidas set ganador_id = yo.id where id = p.id;
+    end if;
+    select count(*) into fin from public.partida_jugadores where partida_id = p.id and terminado_en is not null;
+    if fin >= coalesce((p.config->>'ganadores')::int, 1) then
+      update public.partidas set estado = 'terminada', terminada_en = now() where id = p.id;
+    end if;
+    return json_build_object('ok', true, 'i', idx, 'termine', true, 'puesto', fin, 'fin', fin >= coalesce((p.config->>'ganadores')::int, 1));
+  end if;
+  return json_build_object('ok', true, 'i', idx);
 end
 $$;
 
@@ -1910,7 +2112,7 @@ declare
   puesto int;
 begin
   select * into p from public.partidas where id = p_partida and convivio_id = yo.convivio_id for update;
-  if not found or p.juego = 'loteria' then
+  if not found or p.juego = 'loteria' or p.sopa is not null then
     raise exception 'Juego no válido' using errcode = 'P0001';
   end if;
   if p.estado <> 'abierta' then
