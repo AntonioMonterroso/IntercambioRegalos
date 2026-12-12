@@ -210,6 +210,7 @@ let conectados = null, sopaUsadas = [];
 let cartaVista = null, sopaIni = null, cruciDir = 0, modoLoteria = 'linea', juegoPidiendo = false, juegoPendiente = false, enviandoJuego = false;
 
 const duracion = s => s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')} s`;
+const tiempoPodio = (r, i) => r[0].segundos <= 1800 ? duracion(r[i].segundos) : i === 0 ? 'Primero' : `+${duracion(r[i].segundos - r[0].segundos)}`;
 const svgCarta = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${CARTAS[n - 1][1]}</svg>`;
 const cartaHTML = (n, cls = '') => `<div class="carta ${cls}"><span class="num">${n}</span>${svgCarta(n)}<span class="nom">${CARTAS[n - 1][0]}</span></div>`;
 
@@ -318,7 +319,7 @@ function puzzleHTML(p) {
 function resultadosJuego(p) {
   const r = p.resultados || [];
   return `<section class="panel"><div class="titulo-sec"><div><h2>Resultados</h2><p>${JUEGOS[p.juego].n}. ${p.estado === 'abierta' ? 'Se actualizan solos conforme terminan los participantes.' : 'Juego terminado.'}</p></div></div>
-    ${r.length ? `<ol class="podio">${r.map((x, i) => `<li class="${i === 0 ? 'primero' : ''}"><span class="puesto">${i === 0 ? estrella() : i + 1}</span><b>${esc(x.nombre)}</b><span class="tiempo">${duracion(x.segundos)}</span></li>`).join('')}</ol>` : '<p class="vacio">Aún nadie ha terminado.</p>'}</section>`;
+    ${r.length ? `<ol class="podio">${r.map((x, i) => `<li class="${i === 0 ? 'primero' : ''}"><span class="puesto">${i === 0 ? estrella() : i + 1}</span><b>${esc(x.nombre)}</b><span class="tiempo">${tiempoPodio(r, i)}</span></li>`).join('')}</ol>` : '<p class="vacio">Aún nadie ha terminado.</p>'}</section>`;
 }
 
 function loteriaHTML(p, org) {
