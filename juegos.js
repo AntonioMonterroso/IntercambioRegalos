@@ -232,6 +232,7 @@ async function refrescarJuego(forzar = false) {
     if (p && p.ahora) { relojDif = Date.parse(p.ahora) - Date.now(); delete p.ahora; }
     const cAntes = JSON.stringify(conectados);
     if (p && 'conectados' in p) { conectados = p.conectados || []; delete p.conectados; }
+    else if (E.vista === 'organizador') conectados = false;
     if (p && p.nada) p = null;
     const antes = E.datos.partida || null;
     const cambio = JSON.stringify(antes) !== JSON.stringify(p || null);
@@ -346,6 +347,7 @@ function loteriaHTML(p, org) {
 }
 
 function conectadosHTML() {
+  if (conectados === false) return '<p class="conectados-txt" hidden></p>';
   if (!conectados) return '<p class="ayuda conectados-txt">Revisando quién tiene abierta la pantalla de juegos…</p>';
   const n = conectados.filter(x => x.en_linea).length;
   return `<div class="conectados"><p class="conectados-txt"><b>${n} de ${conectados.length}</b> ${conectados.length === 1 ? 'invitado tiene' : 'invitados tienen'} abierta la pantalla de juegos. Puede iniciar aunque falten; quien entre después se suma al juego.</p>
