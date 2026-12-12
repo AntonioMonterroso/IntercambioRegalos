@@ -206,6 +206,7 @@ function prog(p) {
 }
 const guardarJuego = () => LS.poner('cv_juego', progJuego);
 
+let conectados = null;
 let cartaVista = null, sopaIni = null, cruciDir = 0, modoLoteria = 'linea', juegoPidiendo = false, juegoPendiente = false, enviandoJuego = false;
 
 const duracion = s => s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')} s`;
@@ -214,7 +215,7 @@ const cartaHTML = (n, cls = '') => `<div class="carta ${cls}"><span class="num">
 
 function escribiendoJuego() {
   const a = document.activeElement;
-  return !!(a && $('#contenido')?.contains(a) && a.tagName === 'INPUT');
+  return !!(a && $('#contenido')?.contains(a) && (a.tagName === 'INPUT' || a.tagName === 'SELECT'));
 }
 function repintarJuego() {
   const a = document.activeElement, id = a && $('#contenido')?.contains(a) ? a.id : '';
@@ -225,15 +226,23 @@ async function refrescarJuego(forzar = false) {
   if (!E.datos || !E.datos.convivio.act.juegos || juegoPidiendo) return;
   juegoPidiendo = true;
   try {
-    const p = await rpc('juego_ver', {p_codigo: E.codigo});
+    const r = await rpc('juego_ver', {p_codigo: E.codigo});
     if (!E.datos) return;
+    let p = r;
     if (p && p.ahora) { relojDif = Date.parse(p.ahora) - Date.now(); delete p.ahora; }
+    const cAntes = JSON.stringify(conectados);
+    if (p && 'conectados' in p) { conectados = p.conectados || []; delete p.conectados; }
+    if (p && p.nada) p = null;
     const antes = E.datos.partida || null;
     const cambio = JSON.stringify(antes) !== JSON.stringify(p || null);
     E.datos.partida = p;
+    if (cAntes !== JSON.stringify(conectados) && E.tab === 'jugar') {
+      const el = document.querySelector('#contenido .conectados, #contenido .conectados-txt');
+      if (el) el.outerHTML = conectadosHTML();
+    }
     if (cambio) juegoPendiente = true;
     if (E.tab !== 'jugar' || !juegoPendiente) return;
-    const otro = !antes || !p || antes.id !== p.id || antes.estado !== p.estado;
+    const otro = !antes !== !p || (!!antes && !!p && (antes.id !== p.id || antes.estado !== p.estado));
     if ((escribiendoJuego() || sopaOcupada()) && !otro && !forzar) return;
     if (sopaOcupada() && !otro) return;
     juegoPendiente = false;
@@ -336,9 +345,17 @@ function loteriaHTML(p, org) {
     ${anteriores.length ? `<div class="cantadas" style="margin-top:20px"><p class="ayuda" style="margin:0 0 6px">Salieron antes</p><div>${anteriores.map(n => `<span>${CARTAS[n - 1][0]}</span>`).join('')}</div></div>` : ''}</section>`;
 }
 
+function conectadosHTML() {
+  if (!conectados) return '<p class="ayuda conectados-txt">Revisando quién tiene abierta la pantalla de juegos…</p>';
+  const n = conectados.filter(x => x.en_linea).length;
+  return `<div class="conectados"><p class="conectados-txt"><b>${n} de ${conectados.length}</b> ${conectados.length === 1 ? 'invitado tiene' : 'invitados tienen'} abierta la pantalla de juegos. Puede iniciar aunque falten; quien entre después se suma al juego.</p>
+    <ul class="conectados-lista">${conectados.map(x => `<li class="${x.en_linea ? 'si' : ''}"><span class="punto-vivo" aria-hidden="true"></span>${esc(x.nombre)}<span class="sr">${x.en_linea ? ', conectado' : ', sin conectar'}</span></li>`).join('')}</ul></div>`;
+}
+
 function panelJuegosOrg(p) {
   const abierta = p && p.estado === 'abierta';
   return `<section class="panel"><div class="titulo-sec"><div><h2>Juegos</h2><p>Al iniciar un juego, todos lo ven en su teléfono. Si hay otro en curso, termina.</p></div></div>
+    ${conectadosHTML()}
     <div class="juegos-lista">${Object.entries(JUEGOS).map(([k, j]) => {
       const actual = abierta && p.juego === k;
       return `<div class="juego ${actual ? 'actual' : ''}"><span class="ico">${ic(j.i)}</span><div><b>${j.n}</b>${actual ? ' <span class="insignia si">En curso</span>' : ''}<p class="ayuda" style="margin:2px 0 0">${j.d}</p></div>

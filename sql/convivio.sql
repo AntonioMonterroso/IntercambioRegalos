@@ -212,6 +212,7 @@ alter table public.partidas add column if not exists config jsonb;
 alter table public.partidas add column if not exists sopa jsonb;
 alter table public.partidas add column if not exists empieza_en timestamptz;
 alter table public.partida_jugadores add column if not exists halladas int[] not null default '{}';
+alter table public.invitados add column if not exists visto_juego timestamptz;
 
 create table if not exists public.partida_hallazgos (
   partida_id uuid not null references public.partidas(id) on delete cascade,
@@ -1858,10 +1859,13 @@ declare
   v public.convivios;
   yo uuid;
   conv uuid;
+  org boolean := false;
+  r jsonb;
 begin
-  select id, convivio_id into yo, conv from public.invitados where codigo = c;
+  select id, convivio_id, es_organizador into yo, conv, org from public.invitados where codigo = c;
   if conv is null then
     select id into conv from public.convivios where codigo_admin = c;
+    org := conv is not null;
   end if;
   if conv is null then
     raise exception 'No se encontró ese código. Verifíquelo e intente de nuevo.' using errcode = 'P0001';
@@ -1870,7 +1874,16 @@ begin
   if not v.act_juegos then
     return null;
   end if;
-  return (cv_partida(v.id, yo)::jsonb || jsonb_build_object('ahora', now()))::json;
+  if yo is not null then
+    update public.invitados set visto_juego = now() where id = yo and (visto_juego is null or visto_juego < now() - interval '2 seconds');
+  end if;
+  r := coalesce(cv_partida(v.id, yo)::jsonb, '{"nada": true}'::jsonb) || jsonb_build_object('ahora', now());
+  if org then
+    r := r || jsonb_build_object('conectados', (
+      select json_agg(json_build_object('nombre', nombre, 'en_linea', visto_juego > now() - interval '10 seconds') order by nombre)
+      from public.invitados where convivio_id = v.id));
+  end if;
+  return r::json;
 end
 $$;
 
