@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Intercambio de regalos | Monterroso Dev Studio</title>
-<meta name="description" content="Para organizar un intercambio de regalos con su grupo, escriba a Monterroso Dev Studio por WhatsApp o correo.">
+<meta name="description" content="Para organizar un intercambio de regalos con su grupo, escriba a Monterroso Dev Studio por correo.">
 <meta name="theme-color" content="#1E3A2B">
 <meta property="og:title" content="Organice su intercambio de regalos">
 <meta property="og:description" content="Escríbanos y preparamos la página de su grupo.">
@@ -96,17 +96,15 @@ main{flex:1;display:grid;align-items:center}
 .panel h2{font-size:1.7rem}
 .panel p{color:var(--tenue);font-size:.95rem;margin:8px 0 22px}
 .btn{border:1px solid transparent;border-radius:999px;font:700 .95rem/1.2 var(--t-texto);padding:0 20px;min-height:50px;display:flex;align-items:center;justify-content:center;gap:9px;text-decoration:none;transition:background-color .18s var(--ease-out),border-color .18s var(--ease-out),transform .12s var(--ease-out)}
-.btn+.btn{margin-top:12px}
 .btn:active{transform:scale(.97)}
 a:focus-visible{outline:3px solid var(--oro-brillo);outline-offset:3px;border-radius:999px}
 .prim{background:var(--primario);color:var(--sobre-p)}
-.sec{background:var(--papel);border-color:var(--linea);color:var(--tinta)}
 .datos{margin:20px 0 0;padding-top:16px;border-top:1px solid var(--linea);display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 16px;font-size:.9rem}
 .datos dt{color:var(--tenue)}
 .datos dd{margin:0;font-weight:700;overflow-wrap:anywhere;user-select:all}
 footer{padding:20px 0 max(28px,env(safe-area-inset-bottom));color:var(--tenue);font-size:.86rem;text-align:center;border-top:1px solid var(--linea)}
 footer a{display:inline-flex;align-items:center;min-height:44px;color:var(--primario);font-weight:700}
-@media (hover:hover) and (pointer:fine){.prim:hover{background:color-mix(in oklab,var(--primario) 86%,#000)}.sec:hover{border-color:var(--oro)}}
+@media (hover:hover) and (pointer:fine){.prim:hover{background:color-mix(in oklab,var(--primario) 86%,#000)}}
 @media (max-width:860px){.portada{grid-template-columns:minmax(0,1fr);gap:32px;padding:24px 0 40px}.rama.r1{width:170px;right:-50px;top:-64px}}
 @media (max-width:560px){.envoltura{padding:0 16px}.panel{padding:26px 22px}}
 @media (prefers-reduced-motion:reduce){.btn:active{transform:none}}
@@ -127,8 +125,7 @@ footer a{display:inline-flex;align-items:center;min-height:44px;color:var(--prim
       <div class="panel">
         <h2>Escríbanos</h2>
         <p>Indique cuántas personas participan y la fecha del convivio.</p>
-        <a class="btn prim" href="https://wa.me/50237645139?text=Hola.%20Me%20interesa%20crear%20un%20intercambio%20de%20regalos." target="_blank" rel="noopener" title="Abre WhatsApp con el mensaje ya escrito"><svg class="svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>Escribir por WhatsApp</a>
-        <a class="btn sec" href="mailto:Jocetony02@gmail.com?subject=Crear%20un%20intercambio%20de%20regalos" title="Abre su correo con un mensaje nuevo"><svg class="svg" viewBox="0 0 24 24" aria-hidden="true"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>Enviar un correo</a>
+        <a class="btn prim" href="mailto:Jocetony02@gmail.com?subject=Crear%20un%20intercambio%20de%20regalos" title="Abre su correo con un mensaje nuevo"><svg class="svg" viewBox="0 0 24 24" aria-hidden="true"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>Enviar un correo</a>
         <dl class="datos"><dt>Correo</dt><dd>Jocetony02@gmail.com</dd></dl>
       </div>
     </section>
